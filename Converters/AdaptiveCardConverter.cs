@@ -30,10 +30,34 @@ public class AdaptiveCardConverter : IAdaptiveCardConverter
                 var actionBlocks = ConvertActions(adaptiveCard.Actions);
                 blocks.AddRange(actionBlocks);
             }
+
+            // Add a test section with a datepicker accessory for debugging
+            blocks.Add(new SlackBlock
+            {
+                Type = "section",
+                Text = new SlackText
+                {
+                    Type = "mrkdwn",
+                    Text = "Pick a date for the deadline."
+                },
+                Accessory = new SlackAccessory
+                {
+                    Type = "datepicker",
+                    InitialDate = "1990-04-28",
+                    Placeholder = new SlackPlainText
+                    {
+                        Type = "plain_text",
+                        Text = "Select a date",
+                        Emoji = true
+                    },
+                    ActionId = "datepicker-action"
+                }
+            });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting Adaptive Card to Slack blocks");
+            blocks.Clear();
             blocks.Add(new SlackBlock
             {
                 Type = "section",
@@ -45,7 +69,13 @@ public class AdaptiveCardConverter : IAdaptiveCardConverter
             });
         }
 
-        return blocks;
+        // Remove invalid properties from blocks before returning
+        var cleanedBlocks = new List<SlackBlock>();
+        foreach (var block in blocks)
+        {
+            cleanedBlocks.Add(CleanBlock(block));
+        }
+        return cleanedBlocks;
     }
 
     private List<SlackBlock> ConvertElement(AdaptiveElement element)
@@ -154,7 +184,9 @@ public class AdaptiveCardConverter : IAdaptiveCardConverter
         return new SlackBlock
         {
             Type = "section",
-            Fields = fields
+            Fields = fields,
+            // Do not include Text property if Fields is present (Slack API requirement)
+            Text = null
         };
     }
 
@@ -193,8 +225,13 @@ public class AdaptiveCardConverter : IAdaptiveCardConverter
         return new SlackBlock
         {
             Type = "context",
-            Elements = elements
+            Elements = elements,
+            // Only context blocks can have Elements
+            Text = null,
+            Fields = null,
+            Accessory = null
         };
+
     }
 
     private SlackBlock ConvertImage(AdaptiveElement element)
@@ -202,7 +239,7 @@ public class AdaptiveCardConverter : IAdaptiveCardConverter
         // For images, we'll create a text block with a link
         // In a real implementation, you might want to upload the image to Slack
         var imageUrl = element.Text ?? "No image URL provided";
-        
+
         return new SlackBlock
         {
             Type = "section",
@@ -210,7 +247,11 @@ public class AdaptiveCardConverter : IAdaptiveCardConverter
             {
                 Type = "mrkdwn",
                 Text = $"🖼️ Image: <{imageUrl}|View Image>"
-            }
+            },
+            // Only section blocks can have Text
+            Fields = null,
+            Elements = null,
+            Accessory = null
         };
     }
 
@@ -230,7 +271,10 @@ public class AdaptiveCardConverter : IAdaptiveCardConverter
                         {
                             Type = "mrkdwn",
                             Text = $"🔗 <{action.Url}|{action.Title}>"
-                        }
+                        },
+                        Fields = null,
+                        Elements = null,
+                        Accessory = null
                     });
                     break;
 
@@ -242,7 +286,10 @@ public class AdaptiveCardConverter : IAdaptiveCardConverter
                         {
                             Type = "mrkdwn",
                             Text = $"📝 {action.Title}"
-                        }
+                        },
+                        Fields = null,
+                        Elements = null,
+                        Accessory = null
                     });
                     break;
 
@@ -253,5 +300,56 @@ public class AdaptiveCardConverter : IAdaptiveCardConverter
         }
 
         return blocks;
+
     }
-}
+
+    /// <summary>
+    /// Remove invalid properties from SlackBlock based on block type.
+    /// </summary>
+    private SlackBlock CleanBlock(SlackBlock block)
+    {
+        // Section: only Text, Fields, Accessory allowed (not Elements)
+        if (block.Type == "section")
+        {
+            return new SlackBlock
+            {
+                Type = block.Type,
+                Text = block.Text,
+                Fields = block.Fields,
+                Accessory = block.Accessory
+            };
+        }
+        // Context: only Elements allowed
+        else if (block.Type == "context")
+        {
+            return new SlackBlock
+            {
+                Type = block.Type,
+                Elements = block.Elements
+            };
+        }
+        // Divider: no extra properties
+        else if (block.Type == "divider")
+        {
+            return new SlackBlock
+            {
+                Type = block.Type
+            };
+        }
+        // Actions: only Elements allowed
+        else if (block.Type == "actions")
+        {
+            return new SlackBlock
+            {
+                Type = block.Type,
+                Elements = block.Elements
+            };
+        }
+        // Others: return as is
+        else
+        {
+            return block;
+        }
+    }
+    }
+// ...existing code...

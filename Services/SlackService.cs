@@ -27,6 +27,17 @@ public class SlackService : ISlackService
     {
         try
         {
+            // Log blocks count and content for debugging
+            if (response.Blocks != null && response.Blocks.Count > 0)
+            {
+                _logger.LogInformation("SlackResponse.Blocks count: {Count}", response.Blocks.Count);
+                _logger.LogInformation("SlackResponse.Blocks content: {Blocks}", System.Text.Json.JsonSerializer.Serialize(response.Blocks));
+            }
+            else
+            {
+                _logger.LogWarning("SlackResponse.Blocks is null or empty");
+            }
+
             response.Channel = channel;
             
             var json = JsonSerializer.Serialize(response, new JsonSerializerOptions

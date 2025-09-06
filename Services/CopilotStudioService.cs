@@ -94,10 +94,15 @@ public class CopilotStudioService : ICopilotStudioService
                         if (attachment.ContentType == "application/vnd.microsoft.card.adaptive" && 
                             attachment.Content is JsonElement jsonElement)
                         {
-                            var adaptiveCard = JsonSerializer.Deserialize<AdaptiveCard>(jsonElement.GetRawText());
+                            var rawJson = jsonElement.GetRawText();
+                            _logger.LogInformation("Raw Adaptive Card JSON: {RawJson}", rawJson);
+                            var adaptiveCard = JsonSerializer.Deserialize<AdaptiveCard>(rawJson);
+                            _logger.LogInformation("Deserialized AdaptiveCard object: {@AdaptiveCard}", adaptiveCard);
                             if (adaptiveCard != null)
                             {
+                                _logger.LogInformation("Converting Adaptive Card to Slack blocks: {@AdaptiveCard}", adaptiveCard);
                                 var blocks = _adaptiveCardConverter.ConvertToSlackBlocks(adaptiveCard);
+                                _logger.LogInformation("Converted Slack blocks: {@Blocks}", blocks);
                                 if (slackResponse.Blocks == null)
                                     slackResponse.Blocks = new List<SlackBlock>();
                                 
@@ -106,6 +111,15 @@ public class CopilotStudioService : ICopilotStudioService
                         }
                     }
                 }
+            }
+
+            if (slackResponse.Blocks != null && slackResponse.Blocks.Any())
+            {
+                _logger.LogInformation("SlackResponse contains {BlockCount} blocks.", slackResponse.Blocks.Count);
+            }
+            else
+            {
+                _logger.LogWarning("SlackResponse contains no blocks after conversion.");
             }
 
             return slackResponse;
@@ -178,7 +192,7 @@ public class CopilotStudioService : ICopilotStudioService
                     new CopilotStudioAttachment
                     {
                         ContentType = "application/vnd.microsoft.card.adaptive",
-                        Content = adaptiveCard
+                        Content = JsonSerializer.Deserialize<JsonElement>(JsonSerializer.Serialize(adaptiveCard))
                     }
                 },
                 From = new CopilotStudioUser { Id = _config.CopilotStudio.BotId, Name = "Bot" }
