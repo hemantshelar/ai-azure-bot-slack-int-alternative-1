@@ -1,0 +1,3 @@
+I have a bot developed and deployed using copilot studio.  I want to add a relay service that will achieve slack integration for my existing bot is available https://copilotstudio.microsoft.com/environments/Default-d71b85a1-bd52-4608-b997-4a1d5cd16f6a/bots/cr734_cluckAdvisor/canvas?__version__=2&enableFileAttachment=true
+
+Please note that it is also using Json Adaptive Cards as a response.  When these Json Adaptive Cards are sent to Slack from the relay service it should get converted into Slack compatible Blockkits.  If we need to implement additonal code, I would like to use C# .net for that.  as of now bot is public but I am planning to add Entra ID authentication for this.
